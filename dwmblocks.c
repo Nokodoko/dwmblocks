@@ -27,8 +27,7 @@ typedef struct {
 #ifndef __OpenBSD__
 void dummysighandler(int num);
 #endif
-void sighandler(int num, siginfo_t *si, void *ucontext);
-void buttonhandler(int sig, siginfo_t *si, void *ucontext);
+void sighandler(int signum);
 void getcmds(int time);
 void getsigcmds(unsigned int signal);
 void setupsignals();
@@ -54,30 +53,17 @@ static char statusbar[LENGTH(blocks)][CMDLENGTH] = {0};
 static char statusstr[2][STATUSLENGTH];
 static int statusContinue = 1;
 static int returnStatus = 0;
-static char button[2] = "0";
-static sigset_t blocksigmask;
 
 //opens process *cmd and stores output in *output
 void getcmd(const Block *block, char *output)
 {
-	// Block signals during command execution
-	sigset_t oldmask;
-	sigprocmask(SIG_BLOCK, &blocksigmask, &oldmask);
-
 	//make sure status is same until output is ready
 	char tempstatus[CMDLENGTH] = {0};
 	strcpy(tempstatus, block->icon);
 
-	// Set BUTTON environment variable for click handling
-	char *envbp = getenv("BUTTON");
-	setenv("BUTTON", button, 1);
-
 	FILE *cmdf = popen(block->command, "r");
-	if (!cmdf) {
-		// Restore signal mask on error
-		sigprocmask(SIG_SETMASK, &oldmask, NULL);
+	if (!cmdf)
 		return;
-	}
 	int i = strlen(block->icon);
 	fgets(tempstatus+i, CMDLENGTH-i-delimLen, cmdf);
 	i = strlen(tempstatus);
@@ -93,18 +79,6 @@ void getcmd(const Block *block, char *output)
 	}
 	strcpy(output, tempstatus);
 	pclose(cmdf);
-
-	// Restore environment
-	if (envbp)
-		setenv("BUTTON", envbp, 1);
-	else
-		unsetenv("BUTTON");
-
-	// Reset button to 0
-	button[0] = '0';
-
-	// Restore signal mask
-	sigprocmask(SIG_SETMASK, &oldmask, NULL);
 }
 
 void getcmds(int time)
@@ -129,26 +103,17 @@ void getsigcmds(unsigned int signal)
 
 void setupsignals()
 {
-	// Initialize signal mask for blocking during command execution
-	sigemptyset(&blocksigmask);
-
-	struct sigaction sa = { .sa_sigaction = sighandler, .sa_flags = SA_SIGINFO };
-	sigemptyset(&sa.sa_mask);
-
 #ifndef __OpenBSD__
-	// Initialize all real time signals with dummy handler
-	struct sigaction dummysa = { .sa_handler = dummysighandler };
-	sigemptyset(&dummysa.sa_mask);
-	for (int i = SIGRTMIN; i <= SIGRTMAX; i++)
-		sigaction(i, &dummysa, NULL);
+	    /* initialize all real time signals with dummy handler */
+    for (int i = SIGRTMIN; i <= SIGRTMAX; i++)
+        signal(i, dummysighandler);
 #endif
 
 	for (unsigned int i = 0; i < LENGTH(blocks); i++) {
-		if (blocks[i].signal > 0) {
-			sigaction(SIGMINUS+blocks[i].signal, &sa, NULL);
-			sigaddset(&blocksigmask, SIGMINUS+blocks[i].signal);
-		}
+		if (blocks[i].signal > 0)
+			signal(SIGMINUS+blocks[i].signal, sighandler);
 	}
+
 }
 
 int getstatus(char *str, char *last)
@@ -214,12 +179,8 @@ void dummysighandler(int signum)
 }
 #endif
 
-void sighandler(int signum, siginfo_t *si, void *ucontext)
+void sighandler(int signum)
 {
-	// Extract button information from si_value if available (statuscmd sends button via sigqueue)
-	if (si->si_value.sival_int) {
-		button[0] = '0' + (si->si_value.sival_int & 0xf);
-	}
 	getsigcmds(signum-SIGPLUS);
 	writestatus();
 }
