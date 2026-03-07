@@ -51,8 +51,13 @@ static void (*writestatus) () = pstdout;
 
 static char statusbar[LENGTH(blocks)][CMDLENGTH] = {0};
 static char statusstr[2][STATUSLENGTH];
-static int statusContinue = 1;
+static volatile sig_atomic_t statusContinue = 1;
 static int returnStatus = 0;
+
+/* Pending signal bitmap - set by signal handler, consumed by main loop.
+ * This avoids calling popen() from signal context, which can deadlock
+ * on glibc internal locks (malloc arena, stdio). */
+static volatile sig_atomic_t pendingsigs = 0;
 
 //opens process *cmd and stores output in *output
 void getcmd(const Block *block, char *output)
@@ -167,7 +172,18 @@ void statusloop()
 		writestatus();
 		if (!statusContinue)
 			break;
-		sleep(1.0);
+		/* sleep(1) is interrupted by signals (returns early with EINTR).
+		 * That's fine -- we just loop and drain pendingsigs. */
+		sleep(1);
+		/* Drain any signals that arrived since last iteration */
+		unsigned int sigs = pendingsigs;
+		pendingsigs = 0;
+		for (int sig = 0; sigs; sig++, sigs >>= 1) {
+			if (sigs & 1)
+				getsigcmds(sig);
+		}
+		if (!statusContinue)
+			break;
 	}
 }
 
@@ -181,8 +197,9 @@ void dummysighandler(int signum)
 
 void sighandler(int signum)
 {
-	getsigcmds(signum-SIGPLUS);
-	writestatus();
+	/* Only set a flag; never call popen/malloc/Xlib from signal context.
+	 * The main loop will pick this up and do the actual work. */
+	pendingsigs |= 1 << (signum - SIGPLUS);
 }
 
 void termhandler(int signum)
