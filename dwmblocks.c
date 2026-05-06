@@ -182,6 +182,9 @@ void statusloop()
 			if (sigs & 1)
 				getsigcmds(sig);
 		}
+		/* Flush signal-driven updates immediately so transient
+		 * indicators (e.g. vivaldi leader mode) are visible. */
+		writestatus();
 		if (!statusContinue)
 			break;
 	}
