@@ -14,7 +14,12 @@
 #define SIGMINUS		SIGRTMIN
 #endif
 #define LENGTH(X)               (sizeof(X) / sizeof (X[0]))
-#define CMDLENGTH		100
+/* Per-block output cap, in BYTES. sb-pill's status2d markup alone costs 69
+ * bytes (4x ^b/^c codes at 10 + two 3-byte powerline caps + ^d^), so at the
+ * old value of 100 a pilled block had only ~27 bytes left for actual text --
+ * unusable for notification summaries. 256 keeps STATUSLENGTH
+ * (15 blocks * 256 + 1 = 3841) inside dwm's stext[4096]. */
+#define CMDLENGTH		256
 #define MIN( a, b ) ( ( a < b) ? a : b )
 #define STATUSLENGTH (LENGTH(blocks) * CMDLENGTH + 1)
 
