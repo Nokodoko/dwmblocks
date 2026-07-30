@@ -23,12 +23,17 @@ import (
 )
 
 // ColPx is the measured advance width of the bar font,
-// "VictorMono Nerd Font Mono:style=Italic:size=11", in pixels.
+// "VictorMono Nerd Font Mono:style=Italic:size=9", in pixels.
 //
 // Measured via XftTextExtentsUtf8 (the same call dwm's drw_font_getexts uses)
-// and verified uniform at 8px across ASCII, U+E0B4/U+E0B6 powerline caps and
+// and verified uniform at 7px across ASCII, U+E0B4/U+E0B6 powerline caps and
 // nerd-font glyphs -- a true monospace face with no double-width cells.
-const ColPx = 8
+//
+// This is COUPLED to fonts[] in dwm's config.{single,multi,mobile}.h. Change
+// the font size there and this must be re-measured, or every budget below is
+// computed against the wrong column width. Reference points for this face:
+// size 11 -> 8px, size 10 -> 7px, size 9 -> 7px.
+const ColPx = 7
 
 // PillOverhead is the column cost of sb-pill's chrome: two powerline caps
 // plus the two padding spaces around the body.
@@ -52,7 +57,7 @@ const Ellipsis = "…"
 //
 // The column budget alone is not sufficient: dwmblocks' CMDLENGTH is 256
 // bytes and getcmd() reads at most CMDLENGTH-delimLen with fgets(), so a
-// 49-rune budget of 4-byte nerd-font glyphs (196 bytes) plus sb-pill's
+// 60-rune budget of 4-byte nerd-font glyphs (240 bytes) plus sb-pill's
 // 71 bytes of chrome would overrun it and be cut mid-sequence -- exactly the
 // broken-glyph failure the rune-safe truncation exists to prevent.
 //

@@ -60,12 +60,13 @@ func TestTruncateEdgeCases(t *testing.T) {
 }
 
 func TestBodyColsScalesPerOutputAndClamps(t *testing.T) {
-	// HDMI-1 1920 -> 240 cols -> field 40 -> body 36
-	if got, want := BodyCols(1920), 36; got != want {
+	// At ColPx 7 (font size 9):
+	// HDMI-1 1920 -> 274 cols -> field 45 -> body 41
+	if got, want := BodyCols(1920), 41; got != want {
 		t.Fatalf("BodyCols(1920) = %d, want %d", got, want)
 	}
-	// eDP-1 2560 -> 320 cols -> field 53 -> body 49
-	if got, want := BodyCols(2560), 49; got != want {
+	// eDP-1 2560 -> 365 cols -> field 60 -> body 56
+	if got, want := BodyCols(2560), 56; got != want {
 		t.Fatalf("BodyCols(2560) = %d, want %d", got, want)
 	}
 	// Absurdly wide must clamp so the window title survives.
